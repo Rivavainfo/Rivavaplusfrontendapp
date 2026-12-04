@@ -58,6 +58,7 @@ fun StockPortfolioDetailScreen(
 ) {
     val report = PortfolioReports.forTicker(ticker)
     val exchange = report?.exchange ?: if (ticker == "RTX" || ticker == "WMT") "NYSE" else "NSE"
+    val isUsListing = report?.market?.let { it == PortfolioMarket.US } ?: (exchange == "NYSE")
 
     val stockStates by viewModel.stockStates.collectAsState()
 
@@ -171,7 +172,7 @@ fun StockPortfolioDetailScreen(
             )
 
             val cashBalanceValue = lastPrice * 2.99
-            val cashBalanceText = if (exchange == "NYSE") String.format("%.2f USD", cashBalanceValue) else String.format("₹%.2f", cashBalanceValue)
+            val cashBalanceText = if (isUsListing) String.format("%.2f USD", cashBalanceValue) else String.format("₹%.2f", cashBalanceValue)
 
             CashBalanceSection(
                 usdCash = cashBalanceText,
@@ -223,7 +224,7 @@ fun StockPortfolioDetailScreen(
                                 Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = com.rivavafi.universal.ui.theme.RivavaCyan, modifier = Modifier.size(12.dp))
                             }
                             Spacer(modifier = Modifier.height(16.dp))
-                            val marketOpenText = if (exchange == "NYSE") String.format("%.2f USD", openPrice) else String.format("₹%.2f", openPrice)
+                            val marketOpenText = if (isUsListing) String.format("%.2f USD", openPrice) else String.format("₹%.2f", openPrice)
                             Text(marketOpenText, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold))
                             Spacer(modifier = Modifier.height(12.dp))
                             Text("09:30:01 EST", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurfaceVariant)
