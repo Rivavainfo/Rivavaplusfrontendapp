@@ -206,17 +206,19 @@ fun PdfPageImage(pdfRenderer: PdfRenderer?, pageIndex: Int) {
 
     LaunchedEffect(pageIndex) {
         withContext(Dispatchers.IO) {
-            val page = pdfRenderer.openPage(pageIndex)
-            val newBitmap = Bitmap.createBitmap(
-                (page.width * density).toInt(),
-                (page.height * density).toInt(),
-                Bitmap.Config.ARGB_8888
-            )
-            // Fill background with white
-            newBitmap.eraseColor(android.graphics.Color.WHITE)
-
-            page.render(newBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-            page.close()
+            // PdfRenderer allows only one open page at a time.
+            val newBitmap = synchronized(pdfRenderer) {
+                pdfRenderer.openPage(pageIndex).use { page ->
+                    Bitmap.createBitmap(
+                        (page.width * density).toInt(),
+                        (page.height * density).toInt(),
+                        Bitmap.Config.ARGB_8888
+                    ).also {
+                        it.eraseColor(android.graphics.Color.WHITE)
+                        page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    }
+                }
+            }
             bitmap = newBitmap
         }
     }
