@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.rivavafi.universal.domain.api.FinnhubCompanyProfileResponse
 import com.rivavafi.universal.domain.api.FinnhubNewsResponse
 import com.rivavafi.universal.domain.api.StockResponse
+import com.rivavafi.universal.domain.portfolio.PortfolioReports
 import com.rivavafi.universal.domain.repository.QuoteSource
 import com.rivavafi.universal.domain.repository.StockRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -193,20 +194,10 @@ class StockViewModel @Inject constructor(
     private fun defaultStockStateMap(symbols: List<String>): Map<String, StockState> =
         symbols.associateWith { symbol -> defaultStockState(symbol) }
 
-    private fun defaultStockState(symbol: String): StockState {
-        val quote = if (symbol.equals("IREDA.NS", ignoreCase = true) || symbol.equals("IREDA", ignoreCase = true)) {
-            StockResponse(c = 150.0, h = 150.0, l = 150.0, o = 148.0, pc = 148.0)
-        } else if (symbol.equals("INDHOTEL.NS", ignoreCase = true) || symbol.equals("INDHOTEL", ignoreCase = true)) {
-            StockResponse(c = 580.0, h = 580.0, l = 580.0, o = 575.0, pc = 575.0)
-        } else if (symbol.equals("NVDA", ignoreCase = true)) {
-            StockResponse(c = 120.0, h = 120.0, l = 120.0, o = 118.0, pc = 118.0)
-        } else {
-            StockResponse(c = 100.0, h = 100.0, l = 100.0, o = 99.0, pc = 99.0)
-        }
-        return StockState(isLoading = false, data = quote, source = QuoteSource.DEFAULT)
-    }
+    private fun defaultStockState(symbol: String): StockState =
+        StockState(isLoading = false, data = StockRepository.defaultQuoteFor(symbol), source = QuoteSource.DEFAULT)
 
-    private fun normalizeSymbol(symbol: String): String = if (symbol.equals("IREDA", ignoreCase = true)) "IREDA.NS" else symbol
+    private fun normalizeSymbol(symbol: String): String = PortfolioReports.quoteSymbolFor(symbol)
 
     companion object {
         private const val TAG = "StockViewModel"

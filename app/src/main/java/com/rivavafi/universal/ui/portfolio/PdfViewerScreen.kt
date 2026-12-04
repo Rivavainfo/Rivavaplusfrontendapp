@@ -27,6 +27,9 @@ import java.io.File
 import java.io.FileOutputStream
 import android.view.WindowManager
 import android.app.Activity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.rivavafi.universal.domain.portfolio.PortfolioReports
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,6 +38,18 @@ fun PdfViewerScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val report = PortfolioReports.forAsset(assetName)
+    val isPortfolioReport = assetName.equals(PortfolioReports.PORTFOLIO_REPORT_ASSET, ignoreCase = true)
+    val reportTitle = when {
+        report != null -> report.reportTitle
+        isPortfolioReport -> PortfolioReports.PORTFOLIO_REPORT_TITLE
+        else -> "Rivava Research Report"
+    }
+    val reportSections = when {
+        report != null -> report.sections
+        isPortfolioReport -> PortfolioReports.portfolioReportSections
+        else -> emptyList()
+    }
 
 
     var pdfRenderer by remember { mutableStateOf<PdfRenderer?>(null) }
@@ -44,12 +59,11 @@ fun PdfViewerScreen(
     LaunchedEffect(assetName) {
         withContext(Dispatchers.IO) {
             try {
+                // Always refresh the cached copy so updated asset PDFs replace older versions.
                 val file = File(context.cacheDir, assetName)
-                if (!file.exists()) {
-                    context.assets.open(assetName).use { inputStream ->
-                        FileOutputStream(file).use { outputStream ->
-                            inputStream.copyTo(outputStream)
-                        }
+                context.assets.open(assetName).use { inputStream ->
+                    FileOutputStream(file).use { outputStream ->
+                        inputStream.copyTo(outputStream)
                     }
                 }
                 val fileDescriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -72,7 +86,7 @@ fun PdfViewerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Investment Thesis") },
+                title = { Text(reportTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -120,45 +134,30 @@ fun PdfViewerScreen(
                     LazyColumn(modifier = Modifier.fillMaxSize().padding(24.dp)) {
                         item {
                             Text(
-                                text = if (assetName.contains("ireda", ignoreCase = true)) "IREDA Investment Thesis" else "RTX Investment Thesis",
+                                text = reportTitle,
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Spacer(modifier = Modifier.height(16.dp))
-
-                            val summaryText = if (assetName.contains("ireda", ignoreCase = true)) {
-                                """
-                                **Executive Summary:**
-                                Indian Renewable Energy Development Agency (IREDA) represents a strong buy opportunity due to the government's aggressive push towards 500GW of non-fossil fuel capacity by 2030.
-
-                                **Key Catalysts:**
-                                • Sovereign backing and Navratna status provide access to low-cost international and domestic capital.
-                                • Expanding loan book with consistently declining gross NPAs (under 3.2%).
-                                • Favorable shift towards emerging sectors like Green Hydrogen and Pumped Hydro.
-
-                                **Valuation:**
-                                Trading at a premium to historical book value, but justified by superior ROE metrics compared to peer NBFCs. Target price set at ₹228 over a 12-month horizon.
-                                """.trimIndent()
-                            } else {
-                                """
-                                **Executive Summary:**
-                                Raytheon Technologies (RTX) is positioned for sustained multi-year growth driven by global defense modernization cycles and the recovery of commercial aerospace aftermarket services.
-
-                                **Key Catalysts:**
-                                • Historic backlog of $196 Billion across Pratt & Whitney and Collins Aerospace.
-                                • Resolution of the GTF engine powdered metal issue has cleared the overhang, allowing focus on free cash flow generation.
-                                • Re-arming of European and Asian allies driving sustained missile defense orders (Patriot, AMRAAM).
-
-                                **Valuation:**
-                                Current Free Cash Flow yield presents an attractive entry point. Target price $120.50 based on sum-of-the-parts analysis and projected margin expansion in 2025.
-                                """.trimIndent()
+                        }
+                        reportSections.forEach { section ->
+                            item {
+                                Text(
+                                    text = section.heading,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                section.points.forEach { point ->
+                                    Text(
+                                        text = "• $point",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(bottom = 6.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(16.dp))
                             }
-
-                            Text(
-                                text = summaryText,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     }
                 } else {

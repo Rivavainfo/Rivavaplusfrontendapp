@@ -493,7 +493,10 @@ fun RivavaAppContent(hasCompletedOnboarding: Boolean, preferencesRepository: Use
                         val focusParam = focus ?: "none"
                         navController.navigate("${Screen.StockDetail.route}/$ticker?focus=$focusParam")
                     },
-                    onNavigateToProfile = { navController.navigate(Screen.Profile.route) }
+                    onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
+                    onNavigateToPdfViewer = { assetName ->
+                        navController.navigate("pdf_viewer/$assetName")
+                    }
                 )
             }
             composable(
