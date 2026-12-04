@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.foundation.shape.CircleShape
 import com.rivavafi.universal.ui.theme.PremiumGradientStart
 import com.rivavafi.universal.ui.components.PremiumButton
+import com.rivavafi.universal.domain.portfolio.PortfolioMarket
+import com.rivavafi.universal.domain.portfolio.PortfolioReports
 
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -54,7 +56,9 @@ fun StockPortfolioDetailScreen(
     onNavigateToPdfViewer: ((String) -> Unit)? = null,
     viewModel: StockViewModel = hiltViewModel()
 ) {
-    val exchange = if (ticker == "RTX" || ticker == "WMT") "NYSE" else "NSE"
+    val report = PortfolioReports.forTicker(ticker)
+    val exchange = report?.exchange ?: if (ticker == "RTX" || ticker == "WMT") "NYSE" else "NSE"
+    val isUsListing = report?.market?.let { it == PortfolioMarket.US } ?: (exchange == "NYSE")
 
     val stockStates by viewModel.stockStates.collectAsState()
 
@@ -65,7 +69,7 @@ fun StockPortfolioDetailScreen(
         viewModel.startPolling(listOf(ticker))
     }
 
-    val symbolKey = if (ticker == "IREDA") "IREDA.NS" else ticker
+    val symbolKey = PortfolioReports.quoteSymbolFor(ticker)
     val stockData = stockStates[symbolKey]?.data
 
     val uriHandler = LocalUriHandler.current
@@ -168,7 +172,7 @@ fun StockPortfolioDetailScreen(
             )
 
             val cashBalanceValue = lastPrice * 2.99
-            val cashBalanceText = if (exchange == "NYSE") String.format("%.2f USD", cashBalanceValue) else String.format("₹%.2f", cashBalanceValue)
+            val cashBalanceText = if (isUsListing) String.format("%.2f USD", cashBalanceValue) else String.format("₹%.2f", cashBalanceValue)
 
             CashBalanceSection(
                 usdCash = cashBalanceText,
@@ -191,8 +195,7 @@ fun StockPortfolioDetailScreen(
             PremiumButton(
                 text = "View Full Stock Price",
                 onClick = {
-                    val exchangeSuffix = if (exchange.equals("NSE", ignoreCase = true)) "NSE" else "NYSE"
-                    val url = "https://www.google.com/search?q=$ticker+stock+price+$exchangeSuffix"
+                    val url = "https://www.google.com/search?q=$ticker+stock+price+$exchange"
                     try {
                         uriHandler.openUri(url)
                     } catch (e: Exception) {
@@ -221,7 +224,7 @@ fun StockPortfolioDetailScreen(
                                 Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = com.rivavafi.universal.ui.theme.RivavaCyan, modifier = Modifier.size(12.dp))
                             }
                             Spacer(modifier = Modifier.height(16.dp))
-                            val marketOpenText = if (exchange == "NYSE") String.format("%.2f USD", openPrice) else String.format("₹%.2f", openPrice)
+                            val marketOpenText = if (isUsListing) String.format("%.2f USD", openPrice) else String.format("₹%.2f", openPrice)
                             Text(marketOpenText, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold))
                             Spacer(modifier = Modifier.height(12.dp))
                             Text("09:30:01 EST", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -252,9 +255,10 @@ fun StockPortfolioDetailScreen(
                 }
             }
 
-            // Wealth Insights Card / PDF Viewer for IREDA and RTX
+            // Research card with the bundled Rivava PDF for every covered holding
             item {
-                if (ticker == "IREDA" || ticker == "RTX" || ticker == "INDHOTEL" || ticker == "NVDA") {
+                if (report != null) {
+                    val accent = if (report.market == PortfolioMarket.INDIAN) com.rivavafi.universal.ui.theme.RivavaLime else com.rivavafi.universal.ui.theme.RivavaCyan
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -264,7 +268,7 @@ fun StockPortfolioDetailScreen(
                                 Brush.linearGradient(
                                     colors = listOf(
                                         com.rivavafi.universal.ui.theme.DarkCardBg,
-                                        if (ticker == "IREDA") com.rivavafi.universal.ui.theme.RivavaLime.copy(alpha = 0.15f) else com.rivavafi.universal.ui.theme.RivavaCyan.copy(alpha = 0.15f)
+                                        accent.copy(alpha = 0.15f)
                                     )
                                 )
                             )
@@ -273,40 +277,42 @@ fun StockPortfolioDetailScreen(
                             modifier = Modifier.fillMaxWidth().padding(24.dp),
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Text("Investment Thesis", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold, color = Color.White))
+                            Text(report.reportTitle, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold, color = Color.White))
                             Spacer(modifier = Modifier.height(16.dp))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column {
-                                    Text(if (ticker == "IREDA") "IPO Price" else if (ticker == "INDHOTEL" || ticker == "NVDA") "Buying Price" else "Buy Price", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
-                                    Text(when(ticker) { "IREDA" -> "₹32"; "INDHOTEL" -> "₹76.49"; "NVDA" -> "$23.36"; else -> "82.22 USD" }, color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
-                                }
-                                Column {
-                                    Text("Status", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
-                                    Text(if (ticker == "RTX") "StillActive" else "Sold", color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
-                                }
-                                Column {
-                                    Text("Returns", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
-                                    Text(when(ticker) { "IREDA" -> "715%"; "INDHOTEL" -> "951.05%"; "NVDA" -> "575.4%"; else -> "138.64%" }, color = if (ticker == "IREDA" || ticker == "INDHOTEL") com.rivavafi.universal.ui.theme.RivavaLime else com.rivavafi.universal.ui.theme.RivavaCyan, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                                report.metrics.forEachIndexed { index, metric ->
+                                    val isReturn = index == report.metrics.lastIndex
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = when (index) {
+                                            0 -> Alignment.Start
+                                            report.metrics.lastIndex -> Alignment.End
+                                            else -> Alignment.CenterHorizontally
+                                        }
+                                    ) {
+                                        Text(metric.label, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+                                        Text(
+                                            metric.value,
+                                            color = when {
+                                                !isReturn -> Color.White
+                                                report.returnPositive -> accent
+                                                else -> com.rivavafi.universal.ui.theme.RivavaPink
+                                            },
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                                        )
+                                    }
                                 }
                             }
                             Spacer(modifier = Modifier.height(24.dp))
                             Button(
-                                onClick = {
-                                    val pdfName = when(ticker) {
-                                        "IREDA" -> "portfolio_ireda.pdf"
-                                        "INDHOTEL" -> "portfolio_ihcl.pdf"
-                                        "NVDA" -> "portfolio_nvidia.pdf"
-                                        else -> "portfolio_rtx.pdf"
-                                    }
-                                    onNavigateToPdfViewer?.invoke(pdfName)
-                                },
+                                onClick = { onNavigateToPdfViewer?.invoke(report.pdfAsset) },
                                 modifier = Modifier.fillMaxWidth().height(48.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.1f), contentColor = Color.White),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp), tint = if (ticker == "IREDA") com.rivavafi.universal.ui.theme.RivavaLime else com.rivavafi.universal.ui.theme.RivavaCyan)
+                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp), tint = accent)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Read Detailed PDF", fontWeight = FontWeight.SemiBold, color = if (ticker == "IREDA") com.rivavafi.universal.ui.theme.RivavaLime else com.rivavafi.universal.ui.theme.RivavaCyan)
+                                Text("Read Detailed PDF", fontWeight = FontWeight.SemiBold, color = accent)
                             }
                         }
                     }
@@ -349,8 +355,7 @@ fun StockPortfolioDetailScreen(
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Button(
                         onClick = {
-                            val exchangePrefix = if (exchange == "NSE") "NSE" else "NYSE"
-                            val url = "https://www.google.com/finance/quote/$ticker:$exchangePrefix"
+                            val url = "https://www.google.com/finance/quote/$ticker:$exchange"
                             try { uriHandler.openUri(url) } catch (e: Exception) { }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),

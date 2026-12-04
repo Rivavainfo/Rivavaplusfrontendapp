@@ -7,6 +7,7 @@ import com.rivavafi.universal.domain.api.FinnhubCompanyProfileResponse
 import com.rivavafi.universal.domain.api.FinnhubNewsResponse
 import com.rivavafi.universal.domain.api.StockApiService
 import com.rivavafi.universal.domain.api.StockResponse
+import com.rivavafi.universal.domain.portfolio.PortfolioReports
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -189,12 +190,7 @@ class StockRepository @Inject constructor(
         return withContext(Dispatchers.IO) {
             val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
             try {
-                val yahooSymbol = when {
-                    symbol.equals(IREDA_SYMBOL, ignoreCase = true) -> "IREDA.NS"
-                    symbol.equals(INDHOTEL_SYMBOL, ignoreCase = true) -> "INDHOTEL.NS"
-                    symbol.equals(NVDA_SYMBOL, ignoreCase = true) -> "NVDA"
-                    else -> "RTX"
-                }
+                val yahooSymbol = PortfolioReports.quoteSymbolFor(symbol)
                 val scrapeUrl = "https://query1.finance.yahoo.com/v8/finance/chart/$yahooSymbol"
 
                 val jsonResponse = Jsoup.connect(scrapeUrl)
@@ -258,12 +254,7 @@ class StockRepository @Inject constructor(
 
         // Fallback to Yahoo scrape
         try {
-            val yahooSymbol = when {
-                normalizedSymbol.equals(IREDA_SYMBOL, ignoreCase = true) -> "IREDA.NS"
-                normalizedSymbol.equals(INDHOTEL_SYMBOL, ignoreCase = true) -> "INDHOTEL.NS"
-                normalizedSymbol.equals(NVDA_SYMBOL, ignoreCase = true) -> "NVDA"
-                else -> "RTX"
-            }
+            val yahooSymbol = PortfolioReports.quoteSymbolFor(normalizedSymbol)
             val scrapeUrl = "https://finance.yahoo.com/quote/$yahooSymbol"
 
             val document = withContext(Dispatchers.IO) {
@@ -327,7 +318,7 @@ class StockRepository @Inject constructor(
                 marketCapitalization = null
             )
             else -> FinnhubCompanyProfileResponse(
-                name = "$normalizedSymbol Company",
+                name = PortfolioReports.forTicker(normalizedSymbol)?.name ?: "$normalizedSymbol Company",
                 ticker = normalizedSymbol,
                 logo = null,
                 finnhubIndustry = "Unknown",
@@ -467,12 +458,7 @@ class StockRepository @Inject constructor(
 
         // Fallback to Yahoo scrape
         try {
-            val yahooSymbol = when {
-                normalizedSymbol.equals(IREDA_SYMBOL, ignoreCase = true) -> "IREDA.NS"
-                normalizedSymbol.equals(INDHOTEL_SYMBOL, ignoreCase = true) -> "INDHOTEL.NS"
-                normalizedSymbol.equals(NVDA_SYMBOL, ignoreCase = true) -> "NVDA"
-                else -> "RTX"
-            }
+            val yahooSymbol = PortfolioReports.quoteSymbolFor(normalizedSymbol)
             val scrapeUrl = "https://finance.yahoo.com/quote/$yahooSymbol"
 
             val document = withContext(Dispatchers.IO) {
@@ -540,12 +526,7 @@ class StockRepository @Inject constructor(
             )
         }
 
-        val defaultQuote = when (symbol) {
-            IREDA_SYMBOL -> StockResponse(c = 150.0, h = 150.0, l = 150.0, o = 148.0, pc = 148.0)
-            INDHOTEL_SYMBOL -> StockResponse(c = 580.0, h = 580.0, l = 580.0, o = 575.0, pc = 575.0)
-            NVDA_SYMBOL -> StockResponse(c = 120.0, h = 120.0, l = 120.0, o = 118.0, pc = 118.0)
-            else -> StockResponse(c = 100.0, h = 100.0, l = 100.0, o = 99.0, pc = 99.0)
-        }
+        val defaultQuote = defaultQuoteFor(symbol)
 
         Log.d(TAG, "Using hard fallback quote for $symbol because $reason")
         val cacheDiagnostic = "[$timestamp] CACHE failed: no valid data found in SharedPreferences"
@@ -565,18 +546,10 @@ class StockRepository @Inject constructor(
             .apply()
     }
 
-    private fun normalizeSymbol(symbol: String): String = when {
-        symbol.equals("IREDA", ignoreCase = true) -> IREDA_SYMBOL
-        symbol.equals("INDHOTEL", ignoreCase = true) -> INDHOTEL_SYMBOL
-        else -> symbol
-    }
+    private fun normalizeSymbol(symbol: String): String = PortfolioReports.quoteSymbolFor(symbol)
 
-    private fun cachePrefix(symbol: String): String = when {
-        symbol.equals(IREDA_SYMBOL, ignoreCase = true) -> "IREDA"
-        symbol.equals(INDHOTEL_SYMBOL, ignoreCase = true) -> "INDHOTEL"
-        symbol.equals(NVDA_SYMBOL, ignoreCase = true) -> "NVDA"
-        else -> "RTX"
-    }
+    private fun cachePrefix(symbol: String): String =
+        PortfolioReports.forTicker(symbol)?.ticker ?: symbol.substringBefore('.').uppercase(Locale.ROOT)
 
 
 
@@ -584,6 +557,11 @@ class StockRepository @Inject constructor(
         return apiKey.isNotBlank() && apiKey != "d7r4hahr01qtpsm11kc0d7r4hahr01qtpsm11kcg"
     }
     companion object {
+        fun defaultQuoteFor(symbol: String): StockResponse {
+            val price = PortfolioReports.forTicker(symbol)?.referencePrice ?: 100.0
+            return StockResponse(c = price, h = price, l = price, o = price, pc = price)
+        }
+
         private const val TAG = "StockRepository"
         private const val PREFS_NAME = "stock_quotes_cache"
         const val IREDA_SYMBOL = "IREDA.NS"

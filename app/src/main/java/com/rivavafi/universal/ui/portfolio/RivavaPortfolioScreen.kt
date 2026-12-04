@@ -76,6 +76,10 @@ import com.rivavafi.universal.ui.theme.RivavaPink
 import java.text.NumberFormat
 import java.util.Calendar
 import java.util.Locale
+import androidx.compose.material.icons.filled.PictureAsPdf
+import com.rivavafi.universal.domain.portfolio.PortfolioReport
+import com.rivavafi.universal.domain.portfolio.PortfolioReports
+import com.rivavafi.universal.domain.repository.QuoteSource
 
 private fun formatInrVal(amount: Double): String {
     val formatter = NumberFormat.getNumberInstance(Locale("en", "IN"))
@@ -89,6 +93,7 @@ fun RivavaPortfolioScreen(
     onBack: () -> Unit = {},
     onNavigateToDetail: (ticker: String, focus: String) -> Unit = { _, _ -> },
     onNavigateToProfile: () -> Unit = {},
+    onNavigateToPdfViewer: (assetName: String) -> Unit = {},
     premiumViewModel: PremiumViewModel = hiltViewModel(),
     viewModel: StockViewModel = hiltViewModel(),
     cryptoViewModel: CryptoViewModel = hiltViewModel(),
@@ -455,7 +460,7 @@ fun RivavaPortfolioScreen(
     val cryptoIds = listOf("bitcoin", "ethereum", "solana")
 
     LaunchedEffect(Unit) {
-        viewModel.startPolling(listOf("IREDA.NS", "INDHOTEL.NS", "RTX", "NVDA"))
+        viewModel.startPolling(PortfolioReports.all.map { it.quoteSymbol })
         cryptoViewModel.startPolling(cryptoIds)
     }
 
@@ -565,6 +570,11 @@ fun RivavaPortfolioScreen(
                 )
             }
 
+            // Rivava Portfolio 1-Year Return Report
+            item {
+                RivavaPortfolioReportCard(onOpenReport = { onNavigateToPdfViewer(PortfolioReports.PORTFOLIO_REPORT_ASSET) })
+            }
+
             // 3. "Top Stocks" Section with Indian / US switcher
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -659,72 +669,12 @@ fun RivavaPortfolioScreen(
                         }
                     }
 
-                    if (topStocksMarket == "Indian") {
-                        // IREDA
-                        val iredaQuote = stockStates["IREDA.NS"]?.data
-                        val iredaPrice = iredaQuote?.c?.let { "₹" + String.format(Locale.getDefault(), "%.2f", it) } ?: "₹107.33"
-                        PortfolioAssetRow(
-                            badgeText = "IRED",
-                            badgeBgColor = Color(0xFF0D3328),
-                            badgeTextColor = Color(0xFF14F195),
-                            title = "IREDA",
-                            subtitle = "Indian Renewable Energy Development",
-                            price = iredaPrice,
-                            pctChange = "-1.53%",
-                            absChange = "-1.67",
-                            isPositive = false,
-                            sparklinePositive = true,
-                            onClick = { onNavigateToDetail("IREDA", "overview") }
-                        )
-
-                        // INDHOTEL
-                        val indhQuote = stockStates["INDHOTEL.NS"]?.data
-                        val indhPrice = indhQuote?.c?.let { "₹" + String.format(Locale.getDefault(), "%.2f", it) } ?: "₹731.30"
-                        PortfolioAssetRow(
-                            badgeText = "INDH",
-                            badgeBgColor = Color(0xFF381216),
-                            badgeTextColor = Color(0xFFFF3366),
-                            title = "INDHOTEL",
-                            subtitle = "Indian Hotels Co. Ltd.",
-                            price = indhPrice,
-                            pctChange = "-0.64%",
-                            absChange = "-4.70",
-                            isPositive = false,
-                            sparklinePositive = false,
-                            onClick = { onNavigateToDetail("INDHOTEL", "overview") }
-                        )
-                    } else {
-                        // US Options inside Top Stocks
-                        val rtxQuote = stockStates["RTX"]?.data
-                        val rtxPrice = rtxQuote?.c?.let { "$" + String.format(Locale.getDefault(), "%.2f", it) } ?: "$183.29"
-                        PortfolioAssetRow(
-                            badgeText = "RTX",
-                            badgeBgColor = Color(0xFF122852),
-                            badgeTextColor = Color(0xFF60A5FA),
-                            title = "RTX",
-                            subtitle = "Raytheon Technologies",
-                            price = rtxPrice,
-                            pctChange = "-0.56%",
-                            absChange = "-1.04",
-                            isPositive = false,
-                            sparklinePositive = true,
-                            onClick = { onNavigateToDetail("RTX", "overview") }
-                        )
-
-                        val nvdaQuote = stockStates["NVDA"]?.data
-                        val nvdaPrice = nvdaQuote?.c?.let { "$" + String.format(Locale.getDefault(), "%.2f", it) } ?: "$239.24"
-                        PortfolioAssetRow(
-                            badgeText = "NVDA",
-                            badgeBgColor = Color(0xFF1B3813),
-                            badgeTextColor = Color(0xFF84CC16),
-                            title = "NVIDIA",
-                            subtitle = "NVIDIA Corporation",
-                            price = nvdaPrice,
-                            pctChange = "+0.14%",
-                            absChange = "+0.34",
-                            isPositive = true,
-                            sparklinePositive = true,
-                            onClick = { onNavigateToDetail("NVDA", "overview") }
+                    val marketReports = if (topStocksMarket == "Indian") PortfolioReports.indian else PortfolioReports.us
+                    marketReports.forEach { report ->
+                        PortfolioReportAssetRow(
+                            report = report,
+                            state = stockStates[report.quoteSymbol],
+                            onClick = { onNavigateToDetail(report.ticker, "overview") }
                         )
                     }
                 }
@@ -777,39 +727,13 @@ fun RivavaPortfolioScreen(
                         )
                     }
 
-                    // RTX
-                    val rtxQuote = stockStates["RTX"]?.data
-                    val rtxPrice = rtxQuote?.c?.let { "$" + String.format(Locale.getDefault(), "%.2f", it) } ?: "$183.29"
-                    PortfolioAssetRow(
-                        badgeText = "RTX",
-                        badgeBgColor = Color(0xFF122852),
-                        badgeTextColor = Color(0xFF60A5FA),
-                        title = "RTX",
-                        subtitle = "Raytheon Technologies",
-                        price = rtxPrice,
-                        pctChange = "-0.56%",
-                        absChange = "-1.04",
-                        isPositive = false,
-                        sparklinePositive = true,
-                        onClick = { onNavigateToDetail("RTX", "overview") }
-                    )
-
-                    // NVIDIA
-                    val nvdaQuote = stockStates["NVDA"]?.data
-                    val nvdaPrice = nvdaQuote?.c?.let { "$" + String.format(Locale.getDefault(), "%.2f", it) } ?: "$239.24"
-                    PortfolioAssetRow(
-                        badgeText = "NVDA",
-                        badgeBgColor = Color(0xFF1B3813),
-                        badgeTextColor = Color(0xFF84CC16),
-                        title = "NVIDIA",
-                        subtitle = "NVIDIA Corporation",
-                        price = nvdaPrice,
-                        pctChange = "+0.14%",
-                        absChange = "+0.34",
-                        isPositive = true,
-                        sparklinePositive = true,
-                        onClick = { onNavigateToDetail("NVDA", "overview") }
-                    )
+                    PortfolioReports.us.forEach { report ->
+                        PortfolioReportAssetRow(
+                            report = report,
+                            state = stockStates[report.quoteSymbol],
+                            onClick = { onNavigateToDetail(report.ticker, "overview") }
+                        )
+                    }
                 }
             }
 
@@ -1782,3 +1706,87 @@ data class NewsItem(
     val url: String,
     val imageUrl: String
 )
+
+@Composable
+fun PortfolioReportAssetRow(
+    report: PortfolioReport,
+    state: StockState?,
+    onClick: () -> Unit
+) {
+    val quote = state?.data?.takeIf { state.source != QuoteSource.DEFAULT && it.c > 0.0 }
+    val price = quote?.c ?: report.referencePrice
+    val change = quote?.let { it.c - it.pc }
+    val changePct = quote?.takeIf { it.pc > 0.0 }?.let { (it.c - it.pc) / it.pc * 100 }
+    val isPositive = (change ?: 0.0) >= 0
+    PortfolioAssetRow(
+        badgeText = report.badgeText,
+        badgeBgColor = Color(report.badgeBgColor),
+        badgeTextColor = Color(report.badgeTextColor),
+        title = report.ticker,
+        subtitle = report.name,
+        price = report.currencySymbol + String.format(Locale.getDefault(), "%,.2f", price),
+        pctChange = changePct?.let { String.format(Locale.getDefault(), "%+.2f%%", it) },
+        absChange = change?.let { String.format(Locale.getDefault(), "%+.2f", it) },
+        isPositive = isPositive,
+        sparklinePositive = if (change != null) isPositive else report.returnPositive,
+        onClick = onClick
+    )
+}
+
+@Composable
+fun RivavaPortfolioReportCard(onOpenReport: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .border(1.dp, Color(0xFF1B2338), RoundedCornerShape(22.dp))
+            .clickable { onOpenReport() },
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0C101C))
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
+            Text(
+                text = PortfolioReports.PORTFOLIO_REPORT_TITLE,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold, fontSize = 17.sp),
+                color = Color.White
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = PortfolioReports.PORTFOLIO_REPORT_PERIOD + " · Confidential",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                color = Color(0xFF94A3B8)
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                listOf(
+                    "Equal-weight return" to PortfolioReports.PORTFOLIO_EQUAL_WEIGHT_RETURN,
+                    "Median holding" to PortfolioReports.PORTFOLIO_MEDIAN_RETURN,
+                    "In profit" to PortfolioReports.PORTFOLIO_HOLDINGS_IN_PROFIT
+                ).forEach { (label, value) ->
+                    Column {
+                        Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = Color(0xFF94A3B8))
+                        Text(
+                            value,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = if (value.startsWith("+")) Color(0xFF00E471) else Color.White
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .padding(vertical = 12.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = Color(0xFF00C6FF), modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Read 1-Year Return Report", fontWeight = FontWeight.SemiBold, color = Color(0xFF00C6FF))
+            }
+        }
+    }
+}
